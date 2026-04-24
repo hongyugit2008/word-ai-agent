@@ -1,0 +1,20 @@
+version: '3.8'
+
+services:
+  word-ai-client:
+    build: .
+    container_name: word-ai-client
+    ports:
+      - "8090:8090"
+    volumes:
+      - ./reports:/app/reports
+    environment:
+      - TZ=Asia/Shanghai
+      - JAVA_OPTS=-Xms512m -Xmx1024m -Djava.security.egd=file:/dev/./urandom
+    restart: unless-stopped
+    networks:
+      - word-ai-network
+
+networks:
+  word-ai-network:
+    driver: bridge 

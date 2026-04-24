@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>处理结果</title>
+    <style>
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .success {
+            color: green;
+            margin-bottom: 15px;
+        }
+        .btn {
+            padding: 8px 15px;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-block;
+        }
+        .btn:hover {
+            background-color: #45a049;
+        }
+        .result-item {
+            margin-bottom: 10px;
+        }
+        form {
+            display: inline;
+        }
+        .suggestions {
+            margin-top: 20px;
+            border: 1px solid #ddd;
+            padding: 15px;
+            border-radius: 5px;
+        }
+        .suggestion-item {
+            margin-bottom: 15px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid #eee;
+        }
+        .suggestion-item:last-child {
+            border-bottom: none;
+        }
+        .suggestion-type {
+            color: #666;
+            font-size: 0.9em;
+            margin-bottom: 5px;
+        }
+        .suggestion-content {
+            margin: 5px 0;
+        }
+        .suggestion-comment {
+            color: #666;
+            font-style: italic;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>处理结果</h1>
+        
+        <div class="success">
+            文档处理成功!
+        </div>
+        
+        <div class="result-item">
+            <strong>文件名:</strong> <span th:text="${result.fileName}"></span>
+        </div>
+        
+        <div class="result-item">
+            <strong>处理类型:</strong> 
+            <span th:if="${result.processingType == 'check'}">文档样式和内容检查与修改</span>
+            <span th:if="${result.processingType == 'translate'}">文档中文翻译英文</span>
+        </div>
+        
+        <div class="result-item">
+            <strong>发现的问题/建议数:</strong> <span th:text="${result.suggestionsCount}"></span>
+        </div>
+        
+        <div class="suggestions" th:if="${result != null and result.suggestions != null and !#lists.isEmpty(result.suggestions)}">
+            <h3>修改建议详情</h3>
+            <div class="suggestion-item" th:each="suggestion : ${result.suggestions}">
+                <div class="suggestion-type">
+                    <strong>类型:</strong> <span th:text="${suggestion.errorType}"></span>
+                </div>
+                <div class="suggestion-content">
+                    <strong>原文:</strong> <span th:text="${suggestion.originalText}"></span>
+                </div>
+                <div class="suggestion-content">
+                    <strong>建议:</strong> <span th:text="${suggestion.replacementText}"></span>
+                </div>
+                <div class="suggestion-comment">
+                    <strong>说明:</strong> <span th:text="${suggestion.comment}"></span>
+                </div>
+            </div>
+        </div>
+        
+        <div style="margin-top: 20px;">
+            <form th:action="@{/document/download}" method="post">
+                <input type="hidden" name="fileName" th:value="${result.fileName}">
+                <input type="hidden" name="processedDocument" th:value="${result.processedDocument}">
+                <button type="submit" class="btn">下载处理后的文档</button>
+            </form>
+        </div>
+        
+        <div style="margin-top: 20px;">
+            <a href="/document/upload">返回上传页面</a>
+        </div>
+    </div>
+</body>
+</html>

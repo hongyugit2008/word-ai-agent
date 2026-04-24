@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>文档处理</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        .upload-container {
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .upload-form {
+            border: 2px dashed #ddd;
+            border-radius: 8px;
+            padding: 30px;
+            text-align: center;
+            background-color: #f8f9fa;
+            margin-bottom: 20px;
+        }
+        .upload-form:hover {
+            border-color: #0d6efd;
+        }
+        .navbar {
+            margin-bottom: 20px;
+        }
+        .nav-link.active {
+            font-weight: bold;
+        }
+        .processing {
+            opacity: 0.7;
+            pointer-events: none;
+        }
+        .spinner-border {
+            width: 1rem;
+            height: 1rem;
+            margin-right: 0.5rem;
+        }
+        .result-container {
+            display: none;
+            margin-top: 20px;
+        }
+        .suggestion-card {
+            margin-bottom: 15px;
+            border-left: 4px solid #0d6efd;
+        }
+        .error-type {
+            font-weight: bold;
+            color: #dc3545;
+        }
+        .original-text {
+            color: #6c757d;
+        }
+        .replacement-text {
+            color: #198754;
+        }
+        .comment {
+            font-style: italic;
+            color: #0dcaf0;
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-light bg-light">
+        <div class="container">
+            <a class="navbar-brand" href="/api/">文档检查系统</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav">
+                    <li class="nav-item">
+                        <a class="nav-link" href="/api/">首页</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link active" href="/api/document/upload">文档处理</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="/api/report/list">检查报告</a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div class="upload-container">
+            <h2 class="text-center mb-4">文档处理</h2>
+            
+            <div th:if="${errorMessage}" class="alert alert-danger" role="alert">
+                <span th:text="${errorMessage}"></span>
+            </div>
+
+            <form th:action="@{/document/process}" method="post" enctype="multipart/form-data" class="upload-form" id="uploadForm">
+                <div class="mb-3">
+                    <label for="file" class="form-label">选择Word文档</label>
+                    <input type="file" class="form-control" id="file" name="file" accept=".doc,.docx" required>
+                    <div class="form-text">支持 .doc 和 .docx 格式的文档</div>
+                </div>
+                <button type="submit" class="btn btn-primary" id="submitBtn">
+                    <span class="spinner-border d-none" role="status" aria-hidden="true"></span>
+                    <span class="btn-text">开始处理</span>
+                </button>
+            </form>
+
+            <div id="resultContainer" class="result-container">
+                <h3 class="mb-4">处理结果</h3>
+                <div class="alert alert-info">
+                    共发现 <span id="suggestionsCount">0</span> 处需要修改的地方
+                </div> 
+                <div id="suggestionsList"></div>
+                <div class="text-center mt-4">
+                    <button id="downloadBtn" class="btn btn-success" style="display: none;">
+                        下载处理后的文档
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        document.getElementById('uploadForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const submitBtn = document.getElementById('submitBtn');
+            const spinner = submitBtn.querySelector('.spinner-border');
+            const btnText = submitBtn.querySelector('.btn-text');
+            
+            // 禁用按钮并显示加载状态
+            submitBtn.classList.add('processing');
+            spinner.classList.remove('d-none');
+            btnText.textContent = '处理中';
+
+            // 创建 FormData 对象
+            const formData = new FormData(this);
+
+            // 发送请求
+            fetch(this.action, {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.json())
+            .then(data => {
+                // 显示结果容器
+                const resultContainer = document.getElementById('resultContainer');
+                resultContainer.style.display = 'block';
+
+                // 清空并填充建议列表
+                const suggestionsList = document.getElementById('suggestionsList');
+                suggestionsList.innerHTML = '';
+
+                let filteredCount = 0; // 新增：统计过滤后的实际数量
+
+data.suggestions.forEach(suggestion => {
+    if (suggestion.comment && suggestion.comment.includes('无错误')) {
+        return; // 跳过“无错误”的建议
+    }
+    filteredCount++; // 新增：统计实际显示的建议数量
+
+    // 简单字符级 diff 高亮函数
+    function diffHighlight(a, b) {
+        let resultA = '', resultB = '';
+        let maxLen = Math.max(a.length, b.length);
+        for (let i = 0; i < maxLen; i++) {
+            const charA = a[i] || '';
+            const charB = b[i] || '';
+            if (charA !== charB) {
+                resultA += `<span style="color:red;background:rgba(255,0,0,0.08);">${charA}</span>`;
+                resultB += `<span style="color:red;background:rgba(255,0,0,0.08);">${charB}</span>`;
+            } else {
+                resultA += charA;
+                resultB += charB;
+            }
+        }
+        return {highlightA: resultA, highlightB: resultB};
+    }
+
+    const {highlightA, highlightB} = diffHighlight(suggestion.originalText, suggestion.replacementText);
+
+    const card = document.createElement('div');
+    card.className = 'card suggestion-card';
+    card.innerHTML = `
+        <div class="card-body">
+            <p class="card-text">
+                <div class="original-text">原文：${highlightA}</div>
+                <div class="replacement-text">建议：${highlightB}</div>
+                <div class="comment">说明：${suggestion.comment}</div>
+            </p>
+        </div>
+    `;
+    suggestionsList.appendChild(card);
+});
+
+                // 更新建议数量显示
+                document.getElementById('suggestionsCount').textContent = filteredCount;
+
+                // 显示下载按钮
+                const downloadBtn = document.getElementById('downloadBtn');
+                if (data.reportDocxFileName) {
+                    downloadBtn.style.display = 'inline-block';
+                    downloadBtn.onclick = function() {
+                        window.location.href = `/api/document/download?fileName=${encodeURIComponent(data.reportDocxFileName)}`;
+                    };
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('处理文档时发生错误，请重试');
+            })
+            .finally(() => {
+                // 恢复按钮状态
+                submitBtn.classList.remove('processing');
+                spinner.classList.add('d-none');
+                btnText.textContent = '开始处理';
+            });
+        });
+    </script>
+</body>
+</html>
